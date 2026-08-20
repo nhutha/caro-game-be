@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Reset the development database to a clean, seeded state.
+#
+# Run this between EVERY benchmark agent run. Without it, one run sees leftover
+# state from the previous run and the results are noise.
+#
+#   bin/bench-reset           truncate + seed  (works while the server runs)
+#   bin/bench-reset --hard    drop + create + schema + seed  (server must be stopped)
+#
+# The default path deliberately avoids db:drop: dropping fails with
+# PG::ObjectInUse whenever Rails holds a connection, which it does during a
+# normal benchmark session. Truncate is also several times faster, which matters
+# when this runs ~20 times per video.
+
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ "${1:-}" == "--hard" ]]; then
+  echo "==> Hard reset: drop, create, load schema, seed"
+  echo "    (stop the Rails server first if this fails with PG::ObjectInUse)"
+  bin/rails db:drop db:create db:schema:load db:seed
+else
+  echo "==> Truncating all tables and reseeding"
+  bin/rails db:truncate_all db:seed
+fi
+
+echo
+echo "==> Ready. Seed users sign in by EMAIL (password: password123):"
+echo "      player_1@example.com ... player_5@example.com"
